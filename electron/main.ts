@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -30,6 +30,12 @@ function sendToRenderer(channel: string, payload: unknown): void {
   }
 }
 
+function resolveWindowBackgroundColor(theme: AppSettings['theme']): string {
+  const isDark =
+    theme === 'dark' || (theme === 'system' && nativeTheme.shouldUseDarkColors);
+  return isDark ? '#09090B' : '#F2F4F8';
+}
+
 function createWindow(): void {
   const icoPath = path.join(__dirname, '..', 'assets', 'icon.ico');
   const pngPath = path.join(__dirname, '..', 'assets', 'icon-256.png');
@@ -38,6 +44,7 @@ function createWindow(): void {
     : fs.existsSync(pngPath)
       ? pngPath
       : undefined;
+  const initialSettings = getSettings();
 
   mainWindow = new BrowserWindow({
     width: 1260,
@@ -47,7 +54,7 @@ function createWindow(): void {
     frame: false,
     show: false,
     icon: windowIcon,
-    backgroundColor: '#09090B',
+    backgroundColor: resolveWindowBackgroundColor(initialSettings.theme),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -176,6 +183,9 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.UPDATE_SETTINGS, (_event, partial: Partial<AppSettings>) => {
     const updated = updateSettings(partial);
+    if (partial.theme && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setBackgroundColor(resolveWindowBackgroundColor(updated.theme));
+    }
     clipboardMonitor?.setEnabled(updated.clipboardMonitor);
     downloadManager?.onSettingsChanged();
     return updated;

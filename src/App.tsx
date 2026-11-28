@@ -26,10 +26,24 @@ interface ToastItem {
   message: string;
 }
 
+const THEME_CACHE_KEY = 'samload-theme-pref';
+
+function readCachedTheme(): AppSettings['theme'] {
+  try {
+    const raw = localStorage.getItem(THEME_CACHE_KEY);
+    if (raw === 'light' || raw === 'dark' || raw === 'system') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'system';
+}
+
 const INITIAL_SETTINGS: AppSettings = {
   defaultOutputDir: '',
   language: 'ar',
-  theme: 'system',
+  theme: readCachedTheme(),
   maxConcurrentDownloads: 3,
   speedLimitKbps: 0,
   clipboardMonitor: true,
@@ -100,7 +114,7 @@ export const App: React.FC = () => {
     return () => media.removeEventListener('change', onChange);
   }, []);
 
-  // Sync theme class on <html>
+  // Sync theme class on <html> and cache preference for flicker-free startup
   useEffect(() => {
     const root = document.documentElement;
     if (resolvedTheme === 'dark') {
@@ -108,7 +122,12 @@ export const App: React.FC = () => {
     } else {
       root.classList.remove('dark');
     }
-  }, [resolvedTheme]);
+    try {
+      localStorage.setItem(THEME_CACHE_KEY, settings.theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [resolvedTheme, settings.theme]);
 
   // Sync language & direction on <html>
   useEffect(() => {
@@ -132,23 +151,34 @@ export const App: React.FC = () => {
 
     const bootstrap = async () => {
       try {
-        const [loadedSettings, loadedQueue, loadedHistory, loadedTools] = await Promise.all([
+        // Load instant local state first so settings/theme apply immediately
+        // without blocking on yt-dlp/ffmpeg version checks.
+        const [loadedSettings, loadedQueue, loadedHistory] = await Promise.all([
           api.getSettings(),
           api.getQueue(),
           api.getHistory(),
-          api.getToolStatus(),
         ]);
         if (!mounted) return;
         setSettings(loadedSettings);
         setQueue(loadedQueue);
         setHistory(loadedHistory);
-        setToolStatus(loadedTools);
       } catch {
         // Ignore bootstrap errors in fallback
       }
     };
 
+    const bootstrapTools = async () => {
+      try {
+        const loadedTools = await api.getToolStatus();
+        if (!mounted) return;
+        setToolStatus(loadedTools);
+      } catch {
+        // Ignore tool status errors in fallback
+      }
+    };
+
     void bootstrap();
+    void bootstrapTools();
 
     const unsubDownload = api.onDownloadUpdate((updatedTask) => {
       setQueue((prev) => {

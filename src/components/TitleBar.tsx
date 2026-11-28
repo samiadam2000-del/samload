@@ -23,8 +23,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onWindowControl,
 }) => {
   return (
-    <header className="drag-region h-[54px] shrink-0 flex items-center justify-between px-4 select-none z-30">
-      {/* Brand mark & wordmark */}
+    <header
+      dir="ltr"
+      className="drag-region h-[54px] shrink-0 flex items-center justify-between px-4 select-none z-30"
+    >
+      {/* Left: Brand mark & wordmark */}
       <div className="flex items-center gap-3 min-w-0">
         <BrandLogo
           size={30}
@@ -34,7 +37,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         />
       </div>
 
-      {/* End quick actions + Window Controls in frosted liquid pills */}
+      {/* Right: Quick actions + Windows-style Rounded Pill Window Controls (always top-right) */}
       <div className="no-drag flex items-center gap-2">
         {/* Language & Theme Pill */}
         <div className="liquid-pill h-9 px-1 flex items-center gap-0.5">
@@ -73,7 +76,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           </button>
         </div>
 
-        {/* Rounded Pill Window Controls */}
+        {/* Rounded Pill Window Controls (Minimize, Maximize, Close on far right) */}
         <div className="liquid-pill h-9 px-1 flex items-center gap-0.5">
           <button
             type="button"

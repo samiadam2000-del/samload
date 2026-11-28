@@ -27,7 +27,7 @@ export function getDefaultSettings(): AppSettings {
   return {
     defaultOutputDir: app.getPath('downloads'),
     language: 'ar',
-    theme: 'light',
+    theme: 'system',
     maxConcurrentDownloads: 3,
     speedLimitKbps: 0,
     clipboardMonitor: true,
