@@ -32,6 +32,17 @@ void main() {
         isFalse,
       );
     });
+
+    test('handles Flutter --split-per-abi versionCode ABI offsets (1000/2000/4000)', () {
+      // arm64-v8a build 4 has versionCode 2004; remote v1.0.0-b5 has build 5.
+      expect(AppUpdaterService.isNewerVersion('v1.0.0-b5', '1.0.0', 2004), isTrue);
+      expect(AppUpdaterService.isNewerVersion('v1.0.0-b5', '1.0.0', 2005), isFalse);
+      expect(AppUpdaterService.isNewerVersion('v1.0.0-b4', '1.0.0', 2005), isFalse);
+      // armeabi-v7a (1000+) and x86_64 (4000+)
+      expect(AppUpdaterService.isNewerVersion('v1.0.0-b6', '1.0.0', 1005), isTrue);
+      expect(AppUpdaterService.isNewerVersion('v1.0.0-b6', '1.0.0', 4005), isTrue);
+      expect(AppUpdaterService.isNewerVersion('v1.0.0-b6', '1.0.0', 4006), isFalse);
+    });
   });
 
   group('AppUpdaterService.selectBestApkAsset', () {

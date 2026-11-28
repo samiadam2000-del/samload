@@ -277,16 +277,40 @@ class AppUpdaterService {
         if (remoteSemver[i] < installedSemver[i]) return false;
       }
       if (remoteBuild != null) {
-        return remoteBuild > installedVersionCode;
+        final effectiveInstalledBuild = normalizeInstalledBuildNumber(
+          installedVersionCode,
+          remoteBuild,
+        );
+        return remoteBuild > effectiveInstalledBuild;
       }
       return false;
     }
 
     if (remoteBuild != null) {
-      return remoteBuild > installedVersionCode;
+      final effectiveInstalledBuild = normalizeInstalledBuildNumber(
+        installedVersionCode,
+        remoteBuild,
+      );
+      return remoteBuild > effectiveInstalledBuild;
     }
 
     return false;
+  }
+
+  /// Flutter's `--split-per-abi` prefixes Android `versionCode` with an ABI
+  /// multiplier (`1000` for armeabi-v7a, `2000` for arm64-v8a, `3000` for x86,
+  /// `4000` for x86_64). Strip that prefix when comparing against a plain
+  /// CI build number (e.g. `v1.0.0-b5` -> `5` vs installed `2004` -> `4`).
+  static int normalizeInstalledBuildNumber(
+    int installedVersionCode,
+    int remoteBuild,
+  ) {
+    if (remoteBuild < 1000 &&
+        installedVersionCode >= 1000 &&
+        installedVersionCode < 10000) {
+      return installedVersionCode % 1000;
+    }
+    return installedVersionCode;
   }
 
   static List<int>? _extractSemver(String input) {
