@@ -1,6 +1,7 @@
 package com.samload.samload_mobile
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -38,7 +39,47 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableHighRefreshRate()
         handleIncomingIntent(intent, isInitial = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        enableHighRefreshRate()
+    }
+
+    /**
+     * Request the highest supported refresh rate (e.g. 120Hz on Samsung / OnePlus / Pixel)
+     * matching the display's active resolution so scrolling stays fluid.
+     */
+    private fun enableHighRefreshRate() {
+        try {
+            val activeDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+
+            val currentMode = activeDisplay.mode
+            val bestMode = activeDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate } ?: return
+
+            if (bestMode.modeId != currentMode.modeId ||
+                window.attributes.preferredDisplayModeId != bestMode.modeId
+            ) {
+                val params = window.attributes
+                params.preferredDisplayModeId = bestMode.modeId
+                params.preferredRefreshRate = bestMode.refreshRate
+                window.attributes = params
+            }
+        } catch (_: Throwable) {
+            // Non-fatal: fall back to system default refresh rate.
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

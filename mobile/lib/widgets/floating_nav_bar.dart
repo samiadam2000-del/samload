@@ -74,35 +74,37 @@ class FloatingNavBar extends StatelessWidget {
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(9999),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-            child: Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color: palette.surfaceElevated.withValues(
-                  alpha: palette.isDark ? 0.86 : 0.90,
+        child: RepaintBoundary(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(9999),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(9999),
+                  border: Border.all(
+                    color: palette.borderGlassStrong,
+                    width: 1,
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.2, 1.0],
+                    colors: [
+                      Color.lerp(
+                        palette.surfaceElevated,
+                        Colors.white,
+                        palette.isDark ? 0.04 : 0.30,
+                      )!
+                          .withValues(alpha: palette.isDark ? 0.88 : 0.92),
+                      palette.surfaceElevated
+                          .withValues(alpha: palette.isDark ? 0.88 : 0.90),
+                      palette.surfaceElevated
+                          .withValues(alpha: palette.isDark ? 0.92 : 0.94),
+                    ],
+                  ),
                 ),
-                borderRadius: BorderRadius.circular(9999),
-                border: Border.all(
-                  color: palette.borderGlassStrong,
-                  width: 1,
-                ),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.2, 1.0],
-                  colors: [
-                    palette.specularTop
-                        .withValues(alpha: palette.isDark ? 0.10 : 0.55),
-                    palette.surfaceElevated
-                        .withValues(alpha: palette.isDark ? 0.86 : 0.88),
-                    palette.surfaceElevated
-                        .withValues(alpha: palette.isDark ? 0.90 : 0.92),
-                  ],
-                ),
-              ),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final pillWidth = constraints.maxWidth / itemCount;
@@ -162,6 +164,7 @@ class FloatingNavBar extends StatelessWidget {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

@@ -160,9 +160,14 @@ class SamPalette extends ThemeExtension<SamPalette> {
 class SamTheme {
   SamTheme._();
 
-  static ThemeData dark() => _buildTheme(SamPalette.dark, Brightness.dark);
+  static ThemeData? _darkCache;
+  static ThemeData? _lightCache;
 
-  static ThemeData light() => _buildTheme(SamPalette.light, Brightness.light);
+  static ThemeData dark() =>
+      _darkCache ??= _buildTheme(SamPalette.dark, Brightness.dark);
+
+  static ThemeData light() =>
+      _lightCache ??= _buildTheme(SamPalette.light, Brightness.light);
 
   static ThemeData _buildTheme(SamPalette palette, Brightness brightness) {
     final baseScheme = ColorScheme.fromSeed(
@@ -260,61 +265,60 @@ class AmbientBackdrop extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Top-left Azure ambient glow
           Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: isDark
-                        ? const Alignment(-0.64, -0.88)
-                        : const Alignment(-0.72, -0.84),
-                    radius: 0.95,
-                    colors: [
-                      isDark
-                          ? const Color(0x18007AFF)
-                          : const Color(0x1C007AFF),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Top-right soft light pool
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.76, -0.68),
-                    radius: 0.85,
-                    colors: [
-                      isDark
-                          ? const Color(0x0AFFFFFF)
-                          : const Color(0x2478B9FF),
-                      Colors.transparent,
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Bottom subtle Azure / Pearl glow
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0.0, 0.95),
-                    radius: 0.9,
-                    colors: [
-                      isDark
-                          ? const Color(0x100A84FF)
-                          : const Color(0xB8FFFFFF),
-                      Colors.transparent,
-                    ],
-                  ),
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Top-left Azure ambient glow
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: isDark
+                              ? const Alignment(-0.64, -0.88)
+                              : const Alignment(-0.72, -0.84),
+                          radius: 0.95,
+                          colors: [
+                            isDark
+                                ? const Color(0x18007AFF)
+                                : const Color(0x1C007AFF),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Top-right soft light pool
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0.76, -0.68),
+                          radius: 0.85,
+                          colors: [
+                            isDark
+                                ? const Color(0x0AFFFFFF)
+                                : const Color(0x2478B9FF),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Bottom subtle Azure / Pearl glow
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: RadialGradient(
+                          center: const Alignment(0.0, 0.95),
+                          radius: 0.9,
+                          colors: [
+                            isDark
+                                ? const Color(0x100A84FF)
+                                : const Color(0xB8FFFFFF),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -326,7 +330,9 @@ class AmbientBackdrop extends StatelessWidget {
   }
 }
 
-/// Elevated Apple Liquid Glass card with backdrop blur, specular edge & shadow.
+/// Elevated Apple Liquid Glass card with specular edge & soft depth shadow.
+/// Uses GPU-friendly layered translucent surfaces (avoiding per-card
+/// BackdropFilter inside scroll views to keep 120Hz scrolling buttery smooth).
 class LiquidGlassCard extends StatelessWidget {
   const LiquidGlassCard({
     super.key,
@@ -334,7 +340,7 @@ class LiquidGlassCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.margin,
     this.borderRadius = 28,
-    this.blurSigma = 24,
+    this.blurSigma = 0,
     this.elevated = true,
     this.onTap,
   });
@@ -351,44 +357,57 @@ class LiquidGlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = SamPalette.of(context);
     final radius = BorderRadius.circular(borderRadius);
+    final baseSurface =
+        elevated ? palette.surfaceElevated : palette.surfaceGlass;
+    final topSheen = Color.lerp(
+      baseSurface,
+      Colors.white,
+      palette.isDark ? 0.035 : 0.25,
+    )!
+        .withValues(alpha: baseSurface.a);
 
-    final content = ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: Container(
-          decoration: BoxDecoration(
-            color: elevated ? palette.surfaceElevated : palette.surfaceGlass,
-            borderRadius: radius,
-            border: Border.all(
-              color:
-                  elevated ? palette.borderGlassStrong : palette.borderGlass,
-              width: 1,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: const [0.0, 0.08, 1.0],
-              colors: [
-                palette.specularTop.withValues(alpha: palette.isDark ? 0.09 : 0.45),
-                elevated ? palette.surfaceElevated : palette.surfaceGlass,
-                elevated ? palette.surfaceElevated : palette.surfaceGlass,
-              ],
-            ),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: onTap != null
-                ? InkWell(
-                    onTap: onTap,
-                    borderRadius: radius,
-                    child: Padding(padding: padding, child: child),
-                  )
-                : Padding(padding: padding, child: child),
-          ),
+    final innerCard = Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(
+          color: elevated ? palette.borderGlassStrong : palette.borderGlass,
+          width: 1,
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.0, 0.14, 1.0],
+          colors: [
+            topSheen,
+            baseSurface,
+            baseSurface,
+          ],
         ),
       ),
+      child: Material(
+        color: Colors.transparent,
+        child: onTap != null
+            ? InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
+      ),
     );
+
+    final content = blurSigma > 0
+        ? ClipRRect(
+            borderRadius: radius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: innerCard,
+            ),
+          )
+        : ClipRRect(
+            borderRadius: radius,
+            child: innerCard,
+          );
 
     return Container(
       margin: margin,
@@ -397,11 +416,11 @@ class LiquidGlassCard extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: palette.isDark
-                ? Colors.black.withValues(alpha: elevated ? 0.48 : 0.36)
+                ? Colors.black.withValues(alpha: elevated ? 0.42 : 0.30)
                 : const Color(0xFF0F172A)
-                    .withValues(alpha: elevated ? 0.09 : 0.06),
-            blurRadius: elevated ? 32 : 20,
-            offset: Offset(0, elevated ? 14 : 8),
+                    .withValues(alpha: elevated ? 0.08 : 0.05),
+            blurRadius: elevated ? 26 : 18,
+            offset: Offset(0, elevated ? 12 : 7),
             spreadRadius: -6,
           ),
         ],
@@ -431,55 +450,49 @@ class LiquidPill extends StatelessWidget {
     final palette = SamPalette.of(context);
     final radius = BorderRadius.circular(9999);
 
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            color: selected ? null : palette.surfacePill,
-            gradient: selected
-                ? const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      SamColors.accentTop,
-                      SamColors.accent,
-                      SamColors.accentBottom,
-                    ],
-                  )
-                : null,
-            border: Border.all(
-              color: selected
-                  ? Colors.white.withValues(alpha: 0.24)
-                  : palette.borderGlass,
-              width: 1,
-            ),
-            boxShadow: selected
-                ? const [
-                    BoxShadow(
-                      color: SamColors.accentGlow,
-                      blurRadius: 16,
-                      offset: Offset(0, 6),
-                      spreadRadius: -4,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: onTap != null
-                ? InkWell(
-                    onTap: onTap,
-                    borderRadius: radius,
-                    child: Padding(padding: padding, child: child),
-                  )
-                : Padding(padding: padding, child: child),
-          ),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: selected ? null : palette.surfacePill,
+        gradient: selected
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  SamColors.accentTop,
+                  SamColors.accent,
+                  SamColors.accentBottom,
+                ],
+              )
+            : null,
+        border: Border.all(
+          color: selected
+              ? Colors.white.withValues(alpha: 0.24)
+              : palette.borderGlass,
+          width: 1,
         ),
+        boxShadow: selected
+            ? const [
+                BoxShadow(
+                  color: SamColors.accentGlow,
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
+                  spreadRadius: -4,
+                ),
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: onTap != null
+            ? InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
       ),
     );
   }
@@ -642,54 +655,47 @@ class _LiquidSecondaryButtonState extends State<LiquidSecondaryButton> {
       child: AnimatedOpacity(
         opacity: _enabled ? 1.0 : 0.45,
         duration: const Duration(milliseconds: 150),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Container(
-              decoration: BoxDecoration(
-                color: palette.surfacePill,
-                borderRadius: radius,
-                border: Border.all(
-                  color: widget.destructive
-                      ? SamColors.danger.withValues(alpha: 0.35)
-                      : palette.borderGlassStrong,
-                  width: 1,
-                ),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: widget.onPressed,
-                  onHighlightChanged: (v) => setState(() => _pressed = v),
-                  borderRadius: radius,
-                  child: Padding(
-                    padding: widget.padding,
-                    child: Row(
-                      mainAxisSize:
-                          widget.expanded ? MainAxisSize.max : MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (widget.icon != null) ...[
-                          Icon(widget.icon, size: 18, color: fgColor),
-                          const SizedBox(width: 8),
-                        ],
-                        Flexible(
-                          child: Text(
-                            widget.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style:
-                                Theme.of(context).textTheme.labelLarge?.copyWith(
-                                      color: fgColor,
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 14,
-                                    ),
-                          ),
-                        ),
-                      ],
+        child: Container(
+          decoration: BoxDecoration(
+            color: palette.surfacePill,
+            borderRadius: radius,
+            border: Border.all(
+              color: widget.destructive
+                  ? SamColors.danger.withValues(alpha: 0.35)
+                  : palette.borderGlassStrong,
+              width: 1,
+            ),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: widget.onPressed,
+              onHighlightChanged: (v) => setState(() => _pressed = v),
+              borderRadius: radius,
+              child: Padding(
+                padding: widget.padding,
+                child: Row(
+                  mainAxisSize:
+                      widget.expanded ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (widget.icon != null) ...[
+                      Icon(widget.icon, size: 18, color: fgColor),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: fgColor,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 14,
+                            ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -802,48 +808,42 @@ class _LiquidInputFieldState extends State<LiquidInputField> {
               ]
             : null,
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            decoration: BoxDecoration(
-              color: palette.surfaceGlass,
-              borderRadius: radius,
-              border: Border.all(
-                color: _focused ? SamColors.accent : palette.borderGlassStrong,
-                width: 1,
+      child: Container(
+        decoration: BoxDecoration(
+          color: palette.surfaceGlass,
+          borderRadius: radius,
+          border: Border.all(
+            color: _focused ? SamColors.accent : palette.borderGlassStrong,
+            width: 1,
+          ),
+        ),
+        child: TextField(
+          controller: widget.controller,
+          focusNode: _effectiveFocus,
+          enabled: widget.enabled,
+          autofocus: widget.autofocus,
+          maxLines: widget.maxLines,
+          keyboardType: widget.keyboardType,
+          textInputAction: widget.textInputAction,
+          textDirection: widget.textDirection,
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: palette.inkPrimary,
+                fontSize: 15,
               ),
-            ),
-            child: TextField(
-              controller: widget.controller,
-              focusNode: _effectiveFocus,
-              enabled: widget.enabled,
-              autofocus: widget.autofocus,
-              maxLines: widget.maxLines,
-              keyboardType: widget.keyboardType,
-              textInputAction: widget.textInputAction,
-              textDirection: widget.textDirection,
-              onChanged: widget.onChanged,
-              onSubmitted: widget.onSubmitted,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: palette.inkPrimary,
-                    fontSize: 15,
-                  ),
-              decoration: InputDecoration(
-                hintText: widget.hintText,
-                hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: palette.inkSecondary,
-                      fontSize: 14,
-                    ),
-                prefixIcon: widget.prefixIcon,
-                suffixIcon: widget.suffix,
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: widget.maxLines > 1 ? 14 : 14,
+          decoration: InputDecoration(
+            hintText: widget.hintText,
+            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: palette.inkSecondary,
+                  fontSize: 14,
                 ),
-              ),
+            prefixIcon: widget.prefixIcon,
+            suffixIcon: widget.suffix,
+            border: InputBorder.none,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: widget.maxLines > 1 ? 14 : 14,
             ),
           ),
         ),
