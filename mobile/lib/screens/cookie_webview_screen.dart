@@ -1,0 +1,376 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../state/app_controller.dart';
+import '../theme/liquid_glass_theme.dart';
+import '../widgets/format_utils.dart';
+
+/// Full-screen WebView for signing into YouTube, Instagram, X, TikTok, or
+/// Facebook and exporting session cookies in Netscape `cookies.txt` format.
+class CookieWebViewScreen extends StatefulWidget {
+  const CookieWebViewScreen({
+    super.key,
+    required this.controller,
+  });
+
+  final AppController controller;
+
+  @override
+  State<CookieWebViewScreen> createState() => _CookieWebViewScreenState();
+}
+
+class _CookieWebViewScreenState extends State<CookieWebViewScreen> {
+  static const _sites = <_PlatformSite>[
+    _PlatformSite(
+      id: 'youtube',
+      url: 'https://m.youtube.com',
+      icon: Icons.play_circle_fill_rounded,
+    ),
+    _PlatformSite(
+      id: 'instagram',
+      url: 'https://www.instagram.com/accounts/login/',
+      icon: Icons.camera_alt_rounded,
+    ),
+    _PlatformSite(
+      id: 'x',
+      url: 'https://x.com/i/flow/login',
+      icon: Icons.alternate_email_rounded,
+    ),
+    _PlatformSite(
+      id: 'tiktok',
+      url: 'https://www.tiktok.com/login',
+      icon: Icons.music_note_rounded,
+    ),
+    _PlatformSite(
+      id: 'facebook',
+      url: 'https://m.facebook.com/login/',
+      icon: Icons.facebook_rounded,
+    ),
+  ];
+
+  late final WebViewController _webController;
+  final TextEditingController _urlController =
+      TextEditingController(text: _sites.first.url);
+
+  String _activeSiteId = _sites.first.id;
+  int _progress = 0;
+  bool _canGoBack = false;
+  bool _canGoForward = false;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _webController = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onProgress: (p) {
+            if (mounted) setState(() => _progress = p);
+          },
+          onPageStarted: (url) {
+            if (mounted) {
+              _urlController.text = url;
+              _refreshNavState();
+            }
+          },
+          onPageFinished: (url) {
+            if (mounted) {
+              _urlController.text = url;
+              _refreshNavState();
+            }
+          },
+        ),
+      )
+      ..loadRequest(Uri.parse(_sites.first.url));
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshNavState() async {
+    final back = await _webController.canGoBack();
+    final forward = await _webController.canGoForward();
+    if (!mounted) return;
+    setState(() {
+      _canGoBack = back;
+      _canGoForward = forward;
+    });
+  }
+
+  void _loadUrl(String raw) {
+    var trimmed = raw.trim();
+    if (trimmed.isEmpty) return;
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      trimmed = 'https://$trimmed';
+    }
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null) {
+      _webController.loadRequest(uri);
+    }
+  }
+
+  void _selectSite(_PlatformSite site) {
+    setState(() {
+      _activeSiteId = site.id;
+      _urlController.text = site.url;
+    });
+    _webController.loadRequest(Uri.parse(site.url));
+  }
+
+  String _siteLabel(String id) {
+    final strings = widget.controller.strings;
+    switch (id) {
+      case 'youtube':
+        return strings.cookiesSiteYouTube;
+      case 'instagram':
+        return strings.cookiesSiteInstagram;
+      case 'tiktok':
+        return strings.cookiesSiteTikTok;
+      case 'x':
+        return strings.cookiesSiteX;
+      case 'facebook':
+        return strings.cookiesSiteFacebook;
+      default:
+        return id;
+    }
+  }
+
+  Future<void> _saveCookies() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+    final strings = widget.controller.strings;
+
+    try {
+      final currentUrl = await _webController.currentUrl() ?? _urlController.text;
+      final uri = Uri.tryParse(currentUrl);
+      final host = uri?.host ?? 'youtube.com';
+      final domain = host.startsWith('.') ? host : '.$host';
+      final isSecure = uri?.scheme == 'https';
+
+      final rawResult =
+          await _webController.runJavaScriptReturningResult('document.cookie');
+      var cookieStr = rawResult.toString();
+      // Android WebView returns JSON-encoded string literals (wrapped in quotes)
+      if (cookieStr.startsWith('"') && cookieStr.endsWith('"')) {
+        try {
+          cookieStr = jsonDecode(cookieStr) as String;
+        } catch (_) {
+          cookieStr = cookieStr.substring(1, cookieStr.length - 1);
+        }
+      }
+
+      final expiry =
+          (DateTime.now().add(const Duration(days: 365)).millisecondsSinceEpoch ~/
+              1000);
+      final buffer = StringBuffer()
+        ..writeln('# Netscape HTTP Cookie File')
+        ..writeln('# Generated by SamLoad Mobile')
+        ..writeln();
+
+      final pairs = cookieStr
+          .split(';')
+          .map((e) => e.trim())
+          .where((e) => e.contains('='));
+
+      var count = 0;
+      for (final pair in pairs) {
+        final eqIdx = pair.indexOf('=');
+        if (eqIdx <= 0) continue;
+        final name = pair.substring(0, eqIdx).trim();
+        final value = pair.substring(eqIdx + 1).trim();
+        if (name.isEmpty) continue;
+        buffer.writeln(
+          '$domain\tTRUE\t/\t${isSecure ? 'TRUE' : 'FALSE'}\t$expiry\t$name\t$value',
+        );
+        count++;
+      }
+
+      if (count == 0) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        FormatUtils.showLiquidSnackBar(
+          context,
+          strings.cookiesNotLoggedIn,
+          isError: true,
+        );
+        return;
+      }
+
+      await widget.controller.saveCookies(buffer.toString());
+      if (!mounted) return;
+      FormatUtils.showLiquidSnackBar(
+        context,
+        strings.cookiesSavedNotice,
+        isSuccess: true,
+      );
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      FormatUtils.showLiquidSnackBar(
+        context,
+        strings.errorUnknown,
+        isError: true,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = SamPalette.of(context);
+    final strings = widget.controller.strings;
+
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      body: AmbientBackdrop(
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Top bar + URL input + nav controls
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    Expanded(
+                      child: LiquidInputField(
+                        controller: _urlController,
+                        textDirection: TextDirection.ltr,
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.go,
+                        onSubmitted: _loadUrl,
+                        borderRadius: 20,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _canGoBack
+                          ? () => _webController.goBack()
+                          : null,
+                      icon: const Icon(Icons.chevron_left_rounded),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    IconButton(
+                      onPressed: _canGoForward
+                          ? () => _webController.goForward()
+                          : null,
+                      icon: const Icon(Icons.chevron_right_rounded),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    IconButton(
+                      onPressed: () => _webController.reload(),
+                      icon: const Icon(Icons.refresh_rounded),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+              ),
+
+              // Quick platform chips
+              SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _sites.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, idx) {
+                    final site = _sites[idx];
+                    final selected = _activeSiteId == site.id;
+                    return LiquidPill(
+                      selected: selected,
+                      onTap: () => _selectSite(site),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            site.icon,
+                            size: 15,
+                            color:
+                                selected ? Colors.white : palette.inkPrimary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            _siteLabel(site.id),
+                            style: TextStyle(
+                              color:
+                                  selected ? Colors.white : palette.inkPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Progress bar
+              if (_progress > 0 && _progress < 100)
+                LinearProgressIndicator(
+                  value: _progress / 100.0,
+                  minHeight: 2.5,
+                  color: SamColors.accent,
+                  backgroundColor: palette.borderGlass,
+                ),
+
+              // WebView
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
+                  ),
+                  child: WebViewWidget(controller: _webController),
+                ),
+              ),
+
+              // Bottom Save Cookies CTA
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                decoration: BoxDecoration(
+                  color: palette.surfaceElevated,
+                  border: Border(
+                    top: BorderSide(color: palette.borderGlassStrong),
+                  ),
+                ),
+                child: LiquidPrimaryButton(
+                  label: strings.cookiesSaveAndClose,
+                  icon: Icons.cookie_rounded,
+                  expanded: true,
+                  isLoading: _isSaving,
+                  onPressed: _saveCookies,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlatformSite {
+  const _PlatformSite({
+    required this.id,
+    required this.url,
+    required this.icon,
+  });
+
+  final String id;
+  final String url;
+  final IconData icon;
+}

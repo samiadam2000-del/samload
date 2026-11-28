@@ -5,6 +5,12 @@ node_modules/
 dist/
 dist-electron/
 release/
+mobile/build/
+
+# Android signing keys & secrets
+*.jks
+*.keystore
+key.properties
 
 # Logs & OS files
 *.log
