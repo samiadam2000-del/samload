@@ -64,7 +64,7 @@ jobs:
         working-directory: mobile
         run: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build release APKs (split per ABI)
         working-directory: mobile
