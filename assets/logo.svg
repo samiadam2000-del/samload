@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- macOS Continuous Squircle Clip -->
+    <clipPath id="samload-squircle-clip">
+      <path d="M 256 24 C 386 24, 444 24, 466 46 C 488 68, 488 126, 488 256 C 488 386, 488 444, 466 466 C 444 488, 386 488, 256 488 C 126 488, 68 488, 46 466 C 24 444, 24 386, 24 256 C 24 126, 24 68, 46 46 C 68 24, 126 24, 256 24 Z" />
+    </clipPath>
+
+    <!-- Primary Azure Blue Glossy Gradient (#38A3FF -> #0A84FF -> #007AFF -> #0058D6) -->
+    <linearGradient id="samload-azure-bg" x1="88" y1="32" x2="424" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38A3FF" />
+      <stop offset="42%" stop-color="#0A84FF" />
+      <stop offset="78%" stop-color="#007AFF" />
+      <stop offset="100%" stop-color="#0055D4" />
+    </linearGradient>
+
+    <!-- Liquid Glass Bottom-Right Ambient Refraction -->
+    <radialGradient id="samload-caustic" cx="0.72" cy="0.88" r="0.62">
+      <stop offset="0%" stop-color="#7AD1FF" stop-opacity="0.48" />
+      <stop offset="55%" stop-color="#38A3FF" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#007AFF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Apple Liquid Glass Top Specular Sheen -->
+    <linearGradient id="samload-top-sheen" x1="256" y1="24" x2="256" y2="262" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.46" />
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Specular Rim Stroke -->
+    <linearGradient id="samload-rim" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.58" />
+      <stop offset="32%" stop-color="#FFFFFF" stop-opacity="0.16" />
+      <stop offset="75%" stop-color="#003D99" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#7AD1FF" stop-opacity="0.34" />
+    </linearGradient>
+
+    <!-- Crisp Ice-White Monogram Gradient -->
+    <linearGradient id="samload-glyph" x1="256" y1="108" x2="256" y2="404" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="78%" stop-color="#F5FAFF" />
+      <stop offset="100%" stop-color="#DCEEFF" />
+    </linearGradient>
+
+    <!-- Subtle Depth Shadow Under Monogram -->
+    <filter id="samload-glyph-shadow" x="110" y="76" width="292" height="368" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#00358A" flood-opacity="0.34" />
+    </filter>
+  </defs>
+
+  <!-- Clipped Squircle Surface -->
+  <g clip-path="url(#samload-squircle-clip)">
+    <!-- Base Azure Fill -->
+    <rect x="24" y="24" width="464" height="464" fill="url(#samload-azure-bg)" />
+
+    <!-- Bottom-Right Liquid Caustic Glow -->
+    <rect x="24" y="24" width="464" height="464" fill="url(#samload-caustic)" />
+
+    <!-- Top Liquid Glass Specular Arc -->
+    <ellipse cx="256" cy="96" rx="268" ry="152" fill="url(#samload-top-sheen)" />
+
+    <!-- Monogram: Flowing "S" Ribbon into Smooth Downward Liquid Download Arrow -->
+    <g filter="url(#samload-glyph-shadow)">
+      <!-- S-Ribbon Flowing into Central Downward Stem -->
+      <path
+        d="M 312 136 C 286 104, 208 104, 186 144 C 168 176, 198 202, 256 216 C 308 228, 326 254, 294 278 C 272 294, 256 304, 256 332 L 256 378"
+        stroke="url(#samload-glyph)"
+        stroke-width="34"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <!-- Crisp Downward Download Chevron -->
+      <path
+        d="M 198 334 L 256 392 L 314 334"
+        stroke="url(#samload-glyph)"
+        stroke-width="34"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g>
+  </g>
+
+  <!-- Inner Glass Rim Highlight -->
+  <path
+    d="M 256 26 C 385 26, 442 26, 464 48 C 486 70, 486 127, 486 256 C 486 385, 486 442, 464 464 C 442 486, 385 486, 256 486 C 127 486, 70 486, 48 464 C 26 442, 26 385, 26 256 C 26 127, 26 70, 48 48 C 70 26, 127 26, 256 26 Z"
+    stroke="url(#samload-rim)"
+    stroke-width="4"
+  />
+</svg>
