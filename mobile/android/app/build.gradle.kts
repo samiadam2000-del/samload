@@ -63,6 +63,14 @@ android {
 
     buildTypes {
         release {
+            // Keep R8 minification off so youtubedl-android, Jackson, and
+            // Apache Commons reflection-based classes are never stripped.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
             signingConfig =
                 if (hasReleaseSigning) {
                     signingConfigs.getByName("release")
